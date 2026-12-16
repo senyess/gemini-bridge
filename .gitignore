@@ -1,0 +1,9 @@
+# Entorno virtual y caché de Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/
