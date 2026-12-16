@@ -110,6 +110,15 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             payload = json.loads(raw_data)
             msg_type = payload.get("type")
 
+            if msg_type == "ping":
+                await websocket.send_text(json.dumps({"type": "pong"}))
+            elif msg_type == "response" and state.pending_future and not state.pending_future.done():
+                state.pending_future.set_result(payload.get("text", ""))
+            elif msg_type == "error" and state.pending_future and not state.pending_future.done():
+                state.pending_future.set_exception(
+                    RuntimeError(payload.get("error", "Error desconocido en Firefox"))
+                )
+
             if msg_type == "response" and state.pending_future and not state.pending_future.done():
                 state.pending_future.set_result(payload.get("text", ""))
             elif msg_type == "error" and state.pending_future and not state.pending_future.done():

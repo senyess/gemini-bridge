@@ -1,11 +1,12 @@
 const WS_URL = "ws://127.0.0.1:8765/ws";
 let socket = null;
 let reconnectTimer = null;
+let pingTimer = null;
 
-function notifyGeminiTab(message) {
+function notifyGeminiTabs(message) {
   browser.tabs.query({ url: "https://gemini.google.com/*" }).then((tabs) => {
-    if (tabs.length > 0) {
-      browser.tabs.sendMessage(tabs[0].id, message).catch(() => {});
+    for (const tab of tabs) {
+      browser.tabs.sendMessage(tab.id, message).catch(() => {});
     }
   });
 }
@@ -19,7 +20,14 @@ function connectWebSocket() {
 
   socket.onopen = () => {
     console.log("[gemini-bridge] Conectado al servidor proxy local.");
-    notifyGeminiTab({ type: "bridge_status", connected: true });
+    notifyGeminiTabs({ type: "bridge_status", connected: true });
+
+    clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "ping" }));
+      }
+    }, 20000);
   };
 
   socket.onmessage = async (event) => {
@@ -31,6 +39,10 @@ function connectWebSocket() {
       return;
     }
 
+    if (payload.type === "pong") {
+      return;
+    }
+
     if (payload.type === "prompt") {
       try {
         const tabs = await browser.tabs.query({ url: "https://gemini.google.com/*" });
@@ -38,7 +50,6 @@ function connectWebSocket() {
           throw new Error("No hay ninguna pestaña abierta con https://gemini.google.com");
         }
 
-        // Prioriza una pestaña activa si hay varias abiertas
         const targetTab = tabs.find((t) => t.active) || tabs[0];
 
         const result = await browser.tabs.sendMessage(targetTab.id, {
@@ -69,7 +80,8 @@ function connectWebSocket() {
   };
 
   socket.onclose = () => {
-    notifyGeminiTab({ type: "bridge_status", connected: false });
+    clearInterval(pingTimer);
+    notifyGeminiTabs({ type: "bridge_status", connected: false });
     clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(connectWebSocket, 3000);
   };
@@ -79,8 +91,34 @@ function connectWebSocket() {
   };
 }
 
+// Puerto persistente desde content.js para impedir que Firefox suspenda el Event Page
+browser.runtime.onConnect.addListener((port) => {
+  if (port.name !== "gemini-bridge-keepalive") return;
+
+  connectWebSocket();
+
+  port.onMessage.addListener((msg) => {
+    if (msg.type === "heartbeat") {
+      connectWebSocket();
+      port.postMessage({
+        type: "bridge_status",
+        connected: Boolean(socket && socket.readyState === WebSocket.OPEN),
+      });
+    }
+  });
+});
+
+// Alarma periódica de respaldo en Manifest V3
+browser.alarms.create("bridge-watchdog", { periodInMinutes: 0.5 });
+browser.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "bridge-watchdog") {
+    connectWebSocket();
+  }
+});
+
 browser.runtime.onMessage.addListener((msg) => {
   if (msg.type === "query_status") {
+    connectWebSocket();
     return Promise.resolve({
       connected: Boolean(socket && socket.readyState === WebSocket.OPEN),
     });

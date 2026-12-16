@@ -33,15 +33,41 @@
     badge.style.backgroundColor = color;
   }
 
-  // Consultar estado inicial al cargar la página
-  browser.runtime
-    .sendMessage({ type: "query_status" })
-    .then((res) => {
-      if (res && res.connected) {
-        updateBadge("Bridge: conectado", "#16a34a");
-      }
-    })
-    .catch(() => {});
+  // --- Puerto persistente para mantener activo background.js en Firefox MV3 ---
+  let keepAlivePort = null;
+  let heartbeatInterval = null;
+
+  function initKeepAlivePort() {
+    try {
+      keepAlivePort = browser.runtime.connect({ name: "gemini-bridge-keepalive" });
+
+      keepAlivePort.onMessage.addListener((msg) => {
+        if (msg.type === "bridge_status") {
+          updateBadge(
+            msg.connected ? "Bridge: conectado" : "Bridge: desconectado",
+            msg.connected ? "#16a34a" : "#6b7280"
+          );
+        }
+      });
+
+      keepAlivePort.onDisconnect.addListener(() => {
+        clearInterval(heartbeatInterval);
+        setTimeout(initKeepAlivePort, 1000);
+      });
+
+      keepAlivePort.postMessage({ type: "heartbeat" });
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (keepAlivePort) {
+          keepAlivePort.postMessage({ type: "heartbeat" });
+        }
+      }, 20000);
+    } catch (_) {
+      setTimeout(initKeepAlivePort, 2000);
+    }
+  }
+
+  initKeepAlivePort();
 
   // --- Utilidades del DOM de Gemini ---
   function getEditor() {
@@ -54,7 +80,7 @@
 
   function getSendButton() {
     return (
-      document.querySelector('button.send-button') ||
+      document.querySelector("button.send-button") ||
       document.querySelector('button[aria-label*="Enviar"]') ||
       document.querySelector('button[aria-label*="Send"]')
     );
@@ -80,9 +106,9 @@
     if (existingResponses.length === 0) return;
 
     const newChatBtn =
-      document.querySelector('a[href="/app"]') ||
       document.querySelector('button[aria-label*="Nueva conversación"]') ||
-      document.querySelector('button[aria-label*="New chat"]');
+      document.querySelector('button[aria-label*="New chat"]') ||
+      document.querySelector('a[href*="/app"]');
 
     if (newChatBtn) {
       newChatBtn.click();
@@ -92,10 +118,8 @@
 
   async function insertPromptText(editor, text) {
     editor.focus();
-    // Limpiar contenido previo
     editor.textContent = "";
 
-    // Simular pegado plano para preservar etiquetas XML y saltos de línea sin congelar el DOM
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/plain", text);
     const pasteEvent = new ClipboardEvent("paste", {
@@ -106,7 +130,6 @@
 
     const handled = !editor.dispatchEvent(pasteEvent);
 
-    // Respaldo si el editor bloquea el evento paste sintético
     if (!handled || editor.textContent.trim().length === 0) {
       editor.textContent = text;
       editor.dispatchEvent(new Event("input", { bubbles: true }));
@@ -115,7 +138,6 @@
     await sleep(300);
   }
 
-  // Convierte el HTML renderizado por Gemini de vuelta a Markdown limpio para Cline
   function htmlToMarkdown(root) {
     function walk(node) {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -175,7 +197,6 @@
     const timeoutMs = 280000;
     const startTime = Date.now();
 
-    // 1. Esperar a que aparezca el nuevo bloque de respuesta
     let targetEl = null;
     while (Date.now() - startTime < timeoutMs) {
       const responses = getResponseElements();
@@ -190,7 +211,6 @@
       throw new Error("Gemini no generó una respuesta a tiempo.");
     }
 
-    // 2. Esperar a que termine el streaming (desaparece el botón Detener y se estabiliza el texto)
     let lastLength = -1;
     let stableTicks = 0;
 
@@ -228,7 +248,6 @@
 
       const sendBtn = getSendButton();
       if (!sendBtn || sendBtn.disabled) {
-        // Intentar enviar con Enter si el botón aún no reaccionó
         editor.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, bubbles: true })
         );
@@ -247,11 +266,10 @@
 
   browser.runtime.onMessage.addListener((message) => {
     if (message.type === "bridge_status") {
-      if (message.connected) {
-        updateBadge("Bridge: conectado", "#16a34a");
-      } else {
-        updateBadge("Bridge: desconectado", "#6b7280");
-      }
+      updateBadge(
+        message.connected ? "Bridge: conectado" : "Bridge: desconectado",
+        message.connected ? "#16a34a" : "#6b7280"
+      );
     }
 
     if (message.type === "execute_prompt") {
