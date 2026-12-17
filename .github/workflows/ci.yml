@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.9", "3.12"]
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -38,6 +38,8 @@ jobs:
           node --check extension/popup.js
       - name: Validate manifests and build extension zips
         run: python scripts/build_extensions.py
+      - name: Run smoke tests
+        run: python -m unittest discover -s tests -v
       - name: Upload extension artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -56,9 +58,14 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build release packages
-        run: python scripts/build_extensions.py
+        run: |
+          python scripts/build_extensions.py
+          python -c "import zipfile, pathlib; root=pathlib.Path('.'); out=root/'dist'/'gemini-bridge-launchers.zip'; out.parent.mkdir(parents=True, exist_ok=True); zf=zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED); [zf.write(p, p.relative_to(root).as_posix()) for p in [root/'scripts'/'start-bridge.command', root/'scripts'/'start-bridge.sh', root/'scripts'/'start-bridge.bat', root/'README.md', root/'.env.example']]; zf.close()"
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.zip
+          files: |
+            dist/gemini-bridge-firefox.zip
+            dist/gemini-bridge-chromium.zip
+            dist/gemini-bridge-launchers.zip
           generate_notes: true
