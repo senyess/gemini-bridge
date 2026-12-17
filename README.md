@@ -1,6 +1,13 @@
 # gemini-bridge
 
-Local bridge that exposes an OpenAI-compatible API (`http://127.0.0.1:8765/v1`) backed by an active **Gemini Web** (`gemini.google.com`) tab in **Firefox** or **Chromium-based browsers** (Chrome, Edge, Brave, Arc, Opera, Vivaldi), letting **Cline** in VS Code connect without a paid API key.
+<p align="center">
+  <img src="extension/icons/icon-128.png" alt="gemini-bridge logo" width="96" height="96" />
+</p>
+
+<p align="center">
+  <strong>Local bridge between Cline (VS Code) and Gemini Web</strong><br />
+  Exposes an OpenAI-compatible API (<code>http://127.0.0.1:8765/v1</code>) backed by an active <strong>Gemini Web</strong> (<code>gemini.google.com</code>) tab in <strong>Firefox</strong> or <strong>Chromium-based browsers</strong> (Chrome, Edge, Brave, Arc, Opera, Vivaldi) with zero paid API key required.
+</p>
 
 ## Architecture
 
