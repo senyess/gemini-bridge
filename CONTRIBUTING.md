@@ -21,11 +21,12 @@ Thank you for helping improve `gemini-bridge`! Because Google periodically updat
 ## Checks Before Opening a PR
 
 ```bash
-python3 -m py_compile server/proxy.py scripts/build_extensions.py
+python3 -m py_compile server/proxy.py scripts/build_extensions.py tests/test_smoke.py
 node --check extension/background.js
 node --check extension/content.js
 node --check extension/popup.js
 python3 scripts/build_extensions.py
+python3 -m unittest discover -s tests -v
 ```
 
 Keep server code compatible with **Python 3.9+** (`from __future__ import annotations`, `Optional[...]` instead of `X | None` at runtime).

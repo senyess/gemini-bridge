@@ -60,12 +60,37 @@ jobs:
       - name: Build release packages
         run: |
           python scripts/build_extensions.py
-          python -c "import zipfile, pathlib; root=pathlib.Path('.'); out=root/'dist'/'gemini-bridge-launchers.zip'; out.parent.mkdir(parents=True, exist_ok=True); zf=zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED); [zf.write(p, p.relative_to(root).as_posix()) for p in [root/'scripts'/'start-bridge.command', root/'scripts'/'start-bridge.sh', root/'scripts'/'start-bridge.bat', root/'README.md', root/'.env.example']]; zf.close()"
+          python - <<'EOF'
+          import pathlib, zipfile
+
+          root = pathlib.Path(".")
+          out = root / "dist" / "gemini-bridge-bundle.zip"
+          out.parent.mkdir(parents=True, exist_ok=True)
+          files = [
+              root / "server" / "proxy.py",
+              root / "server" / "requirements.txt",
+              root / "scripts" / "start-bridge.command",
+              root / "scripts" / "start-bridge.sh",
+              root / "scripts" / "start-bridge.bat",
+              root / "dist" / "gemini-bridge-firefox.zip",
+              root / "dist" / "gemini-bridge-chromium.zip",
+              root / "README.md",
+              root / ".env.example",
+              root / "LICENSE",
+              root / "docs" / "SECURITY.md",
+              root / "docs" / "TROUBLESHOOTING.md",
+          ]
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+              for path in files:
+                  if not path.is_file():
+                      raise FileNotFoundError(f"Missing release bundle asset: {path}")
+                  zf.write(path, path.relative_to(root).as_posix())
+          EOF
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
+            dist/gemini-bridge-bundle.zip
             dist/gemini-bridge-firefox.zip
             dist/gemini-bridge-chromium.zip
-            dist/gemini-bridge-launchers.zip
           generate_notes: true

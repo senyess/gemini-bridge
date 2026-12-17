@@ -12,9 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Toolbar **popup** with live connection status, **target Gemini tab/account switcher** (`/u/0`, `/u/1`, etc.), configurable WebSocket URL, optional auth token, and manual reconnect.
 - Generated extension icons (`16`, `48`, `128` px) with zero external dependencies.
 - Packaging script `scripts/build_extensions.py` generating `dist/gemini-bridge-firefox.zip` and `dist/gemini-bridge-chromium.zip`.
-- One-click launchers: `scripts/start.command` (macOS), `scripts/start.sh` (Linux), and `scripts/start.bat` (Windows).
+- One-click launchers: `scripts/start-bridge.command` (macOS), `scripts/start-bridge.sh` (Linux), and `scripts/start-bridge.bat` (Windows).
 - `GET /health` endpoint, optional `GEMINI_BRIDGE_TOKEN` auth, env-based host/port/debug configuration, CORS hardening, and WebSocket `Origin` check.
-- GitHub Actions CI workflow, issue templates (including DOM selector breakage), `LICENSE`, `CONTRIBUTING.md`, `docs/SECURITY.md`, `docs/TROUBLESHOOTING.md`, and bilingual `README.md` / `README.es.md`.
+- GitHub Actions CI workflow (including smoke tests and `gemini-bridge-bundle.zip` release packaging), issue templates (including DOM selector breakage), `LICENSE`, `CONTRIBUTING.md`, `docs/SECURITY.md`, `docs/TROUBLESHOOTING.md`, and `README.md`.
 
 ### Fixed
 - Removed overlapping DOM selectors in `getResponseElements()` that could count a single Gemini reply multiple times.
