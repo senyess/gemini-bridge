@@ -1,9 +1,13 @@
 (() => {
+  if (globalThis.__GEMINI_BRIDGE_LOADED__) return;
+  globalThis.__GEMINI_BRIDGE_LOADED__ = true;
+
+  const ext = typeof globalThis.browser !== "undefined" ? globalThis.browser : globalThis.chrome;
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // --- Indicador visual de estado en pantalla ---
   function createStatusBadge() {
-    if (document.getElementById("gemini-bridge-badge")) return;
+    if (!document.body || document.getElementById("gemini-bridge-badge")) return;
     const badge = document.createElement("div");
     badge.id = "gemini-bridge-badge";
     Object.assign(badge.style, {
@@ -29,20 +33,21 @@
   function updateBadge(text, color) {
     createStatusBadge();
     const badge = document.getElementById("gemini-bridge-badge");
+    if (!badge) return;
     badge.textContent = text;
     badge.style.backgroundColor = color;
   }
 
-  // --- Puerto persistente para mantener activo background.js en Firefox MV3 ---
+  // --- Puerto persistente para mantener activo el background en MV3 (Firefox y Chromium) ---
   let keepAlivePort = null;
   let heartbeatInterval = null;
 
   function initKeepAlivePort() {
     try {
-      keepAlivePort = browser.runtime.connect({ name: "gemini-bridge-keepalive" });
+      keepAlivePort = ext.runtime.connect({ name: "gemini-bridge-keepalive" });
 
       keepAlivePort.onMessage.addListener((msg) => {
-        if (msg.type === "bridge_status") {
+        if (msg && msg.type === "bridge_status") {
           updateBadge(
             msg.connected ? "Bridge: conectado" : "Bridge: desconectado",
             msg.connected ? "#16a34a" : "#6b7280"
@@ -52,17 +57,25 @@
 
       keepAlivePort.onDisconnect.addListener(() => {
         clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+        keepAlivePort = null;
         setTimeout(initKeepAlivePort, 1000);
       });
 
       keepAlivePort.postMessage({ type: "heartbeat" });
       clearInterval(heartbeatInterval);
       heartbeatInterval = setInterval(() => {
-        if (keepAlivePort) {
+        if (!keepAlivePort) return;
+        try {
           keepAlivePort.postMessage({ type: "heartbeat" });
+        } catch (_) {
+          clearInterval(heartbeatInterval);
+          heartbeatInterval = null;
+          keepAlivePort = null;
         }
       }, 20000);
     } catch (_) {
+      keepAlivePort = null;
       setTimeout(initKeepAlivePort, 2000);
     }
   }
@@ -95,9 +108,11 @@
   }
 
   function getResponseElements() {
-    return Array.from(
-      document.querySelectorAll("model-response message-content, .model-response-text, model-response .markdown")
-    );
+    const primary = Array.from(document.querySelectorAll("model-response message-content"));
+    if (primary.length > 0) return primary;
+    const secondary = Array.from(document.querySelectorAll("model-response .markdown"));
+    if (secondary.length > 0) return secondary;
+    return Array.from(document.querySelectorAll(".model-response-text"));
   }
 
   async function startNewChatIfNeeded(newChat) {
@@ -105,10 +120,27 @@
     const existingResponses = getResponseElements();
     if (existingResponses.length === 0) return;
 
-    const newChatBtn =
+    const accountMatch = window.location.pathname.match(/^(\/u\/\d+)/);
+    const accountPrefix = accountMatch ? accountMatch[1] : "";
+    const expectedAppPath = `${accountPrefix}/app`;
+
+    let newChatBtn =
       document.querySelector('button[aria-label*="Nueva conversación"]') ||
       document.querySelector('button[aria-label*="New chat"]') ||
-      document.querySelector('a[href*="/app"]');
+      document.querySelector('a[aria-label*="Nueva conversación"]') ||
+      document.querySelector('a[aria-label*="New chat"]');
+
+    if (!newChatBtn) {
+      const appLinks = Array.from(document.querySelectorAll('a[href*="/app"]'));
+      newChatBtn = appLinks.find((link) => {
+        try {
+          const url = new URL(link.getAttribute("href") || "", window.location.origin);
+          return url.pathname === expectedAppPath;
+        } catch (_) {
+          return false;
+        }
+      });
+    }
 
     if (newChatBtn) {
       newChatBtn.click();
@@ -139,6 +171,26 @@
   }
 
   function htmlToMarkdown(root) {
+    function renderTable(tableEl) {
+      const rows = Array.from(tableEl.querySelectorAll("tr"));
+      if (rows.length === 0) return "";
+      const parsed = rows.map((tr) =>
+        Array.from(tr.querySelectorAll("th, td")).map((cell) =>
+          Array.from(cell.childNodes).map(walk).join("").replace(/\n+/g, " ").replace(/\|/g, "\\|").trim()
+        )
+      );
+      const maxCols = parsed.reduce((m, r) => Math.max(m, r.length), 0);
+      if (maxCols === 0) return "";
+      const norm = parsed.map((r) => {
+        const padded = r.slice();
+        while (padded.length < maxCols) padded.push("");
+        return `| ${padded.join(" | ")} |`;
+      });
+      const sep = `| ${Array(maxCols).fill("---").join(" | ")} |`;
+      if (norm.length === 1) return `\n${norm[0]}\n${sep}\n\n`;
+      return `\n${norm[0]}\n${sep}\n${norm.slice(1).join("\n")}\n\n`;
+    }
+
     function walk(node) {
       if (node.nodeType === Node.TEXT_NODE) {
         return node.textContent;
@@ -154,11 +206,47 @@
         const langClass = codeEl ? Array.from(codeEl.classList).find((c) => c.startsWith("language-")) : "";
         const lang = langClass ? langClass.replace("language-", "") : "";
         const codeText = (codeEl || node).textContent.replace(/\n$/, "");
-        return `\n\`\`\`${lang}\n${codeText}\n\`\`\`\n`;
+        const longestFence = (codeText.match(/`+/g) || []).reduce((m, s) => Math.max(m, s.length), 0);
+        const fence = "`".repeat(Math.max(3, longestFence + 1));
+        return `\n${fence}${lang}\n${codeText}\n${fence}\n`;
       }
 
       if (tag === "code" && node.parentElement && node.parentElement.tagName.toLowerCase() !== "pre") {
-        return `\`${node.textContent}\``;
+        const text = node.textContent;
+        const tickCount = (text.match(/`+/g) || []).reduce((m, s) => Math.max(m, s.length), 0) + 1;
+        const ticks = "`".repeat(tickCount);
+        const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+        return `${ticks}${pad}${text}${pad}${ticks}`;
+      }
+
+      if (tag === "hr") {
+        return "\n---\n\n";
+      }
+
+      if (tag === "table") {
+        return renderTable(node);
+      }
+
+      if (tag === "ol") {
+        const start = Number.parseInt(node.getAttribute("start") || "1", 10) || 1;
+        let idx = start;
+        const items = Array.from(node.children)
+          .filter((el) => el.tagName && el.tagName.toLowerCase() === "li")
+          .map((li) => {
+            const content = Array.from(li.childNodes).map(walk).join("").trim();
+            return `${idx++}. ${content}`;
+          });
+        return `${items.join("\n")}\n\n`;
+      }
+
+      if (tag === "ul") {
+        const items = Array.from(node.children)
+          .filter((el) => el.tagName && el.tagName.toLowerCase() === "li")
+          .map((li) => {
+            const content = Array.from(li.childNodes).map(walk).join("").trim();
+            return `- ${content}`;
+          });
+        return `${items.join("\n")}\n\n`;
       }
 
       const childrenText = Array.from(node.childNodes).map(walk).join("");
@@ -174,17 +262,30 @@
         case "em":
         case "i":
           return `*${childrenText}*`;
+        case "a": {
+          const href = node.getAttribute("href") || "";
+          if (!href || /^javascript:/i.test(href.trim())) return childrenText;
+          const label = childrenText.trim() || href;
+          return `[${label}](${href})`;
+        }
+        case "blockquote": {
+          const lines = childrenText.trim().split("\n").map((line) => (line ? `> ${line}` : ">"));
+          return `${lines.join("\n")}\n\n`;
+        }
         case "h1":
           return `# ${childrenText}\n\n`;
         case "h2":
           return `## ${childrenText}\n\n`;
         case "h3":
           return `### ${childrenText}\n\n`;
+        case "h4":
+          return `#### ${childrenText}\n\n`;
+        case "h5":
+          return `##### ${childrenText}\n\n`;
+        case "h6":
+          return `###### ${childrenText}\n\n`;
         case "li":
           return `- ${childrenText.trim()}\n`;
-        case "ul":
-        case "ol":
-          return `${childrenText}\n`;
         default:
           return childrenText;
       }
@@ -260,20 +361,33 @@
       return { ok: true, text: markdownReply };
     } catch (err) {
       updateBadge("Bridge: error", "#dc2626");
-      return { ok: false, error: err.message };
+      return { ok: false, error: err && err.message ? err.message : String(err) };
     }
   }
 
-  browser.runtime.onMessage.addListener((message) => {
+  ext.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (!message || typeof message !== "object") return false;
+
     if (message.type === "bridge_status") {
       updateBadge(
         message.connected ? "Bridge: conectado" : "Bridge: desconectado",
         message.connected ? "#16a34a" : "#6b7280"
       );
+      return false;
     }
 
     if (message.type === "execute_prompt") {
-      return handlePromptExecution(message.prompt, message.new_chat);
+      handlePromptExecution(message.prompt, message.new_chat)
+        .then((result) => sendResponse(result))
+        .catch((err) =>
+          sendResponse({
+            ok: false,
+            error: err && err.message ? err.message : String(err),
+          })
+        );
+      return true;
     }
+
+    return false;
   });
 })();

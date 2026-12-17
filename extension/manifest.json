@@ -1,12 +1,26 @@
 {
   "manifest_version": 3,
   "name": "gemini-bridge",
-  "version": "0.1.0",
-  "description": "Puente local WebSocket entre gemini.google.com y un servidor proxy compatible con OpenAI.",
+  "version": "0.4.0",
+  "description": "Local WebSocket bridge between gemini.google.com and an OpenAI-compatible proxy server (Firefox & Chromium).",
   "browser_specific_settings": {
     "gecko": {
       "id": "gemini-bridge@local.dev",
       "strict_min_version": "109.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "gemini-bridge",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
     }
   },
   "content_security_policy": {
@@ -14,11 +28,13 @@
   },
   "permissions": [
     "tabs",
-    "alarms"
+    "alarms",
+    "storage"
   ],
   "host_permissions": [
     "https://gemini.google.com/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ],
   "background": {
     "scripts": [

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gemini-bridge</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="gemini-bridge" class="brand-icon" />
+          <div>
+            <h1 class="brand-title">gemini-bridge</h1>
+            <span id="version-label" class="brand-version">v0.4.0</span>
+          </div>
+        </div>
+        <span id="status-pill" class="pill pill-disconnected">Disconnected</span>
+      </header>
+
+      <section id="error-banner" class="banner banner-error hidden" role="alert"></section>
+
+      <section class="card">
+        <div class="row-between">
+          <h2 class="section-title">Proxy health</h2>
+          <button id="check-health-btn" type="button" class="btn btn-ghost btn-sm">Check</button>
+        </div>
+        <p id="health-status" class="muted">Checking local proxy…</p>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <label for="tab-select" class="section-title">Target Gemini tab</label>
+          <button id="refresh-tabs-btn" type="button" class="btn btn-ghost btn-sm">Refresh</button>
+        </div>
+        <select id="tab-select" class="input">
+          <option value="">Auto (active or first Gemini tab)</option>
+        </select>
+        <p id="tab-hint" class="muted">No Gemini tabs detected yet.</p>
+      </section>
+
+      <form id="config-form" class="card">
+        <h2 class="section-title">Connection</h2>
+
+        <label for="ws-url-input" class="field-label">WebSocket URL</label>
+        <input
+          id="ws-url-input"
+          type="text"
+          class="input"
+          placeholder="ws://127.0.0.1:8765/ws"
+          autocomplete="off"
+          spellcheck="false"
+        />
+
+        <label for="auth-token-input" class="field-label">
+          Auth token <span class="optional">(optional)</span>
+        </label>
+        <div class="token-row">
+          <input
+            id="auth-token-input"
+            type="password"
+            class="input"
+            placeholder="Matches GEMINI_BRIDGE_TOKEN"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button id="toggle-token-btn" type="button" class="btn btn-ghost btn-sm" aria-label="Show token">
+            Show
+          </button>
+        </div>
+
+        <div class="actions">
+          <button id="save-btn" type="submit" class="btn btn-primary">Save &amp; reconnect</button>
+          <button id="reconnect-btn" type="button" class="btn btn-secondary">Reconnect</button>
+        </div>
+      </form>
+
+      <footer class="footer">
+        <span id="feedback-msg" class="muted" aria-live="polite"></span>
+      </footer>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

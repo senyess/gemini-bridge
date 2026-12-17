@@ -1,9 +1,33 @@
-# Entorno virtual y caché de Python
+# Python virtual environment and cache
 .venv/
+venv/
 __pycache__/
 *.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Sistema operativo y editor
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files
+*.log
+/tmp/
+
+# Extension packaging & build artifacts
+dist/
+build/
+web-ext-artifacts/
+*.zip
+*.xpi
+*.crx
+*.pem
+
+# OS and editors
 .DS_Store
 Thumbs.db
 .vscode/
+.idea/
