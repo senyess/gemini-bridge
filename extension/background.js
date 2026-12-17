@@ -204,6 +204,13 @@ async function connectWebSocket(force = false) {
     if (payload.type === "pong") return;
 
     if (payload.type === "prompt") {
+      if (isBusy) {
+        safeSendSocket({
+          type: "error",
+          error: "Bridge is currently busy processing another prompt. Please retry shortly.",
+        });
+        return;
+      }
       isBusy = true;
       try {
         const targetTab = await resolveTargetTab();

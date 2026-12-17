@@ -151,6 +151,7 @@
   async function insertPromptText(editor, text) {
     editor.focus();
     editor.textContent = "";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
 
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/plain", text);
@@ -164,10 +165,20 @@
 
     if (!handled || editor.textContent.trim().length === 0) {
       editor.textContent = text;
+      try {
+        editor.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: "insertText",
+            data: text,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      } catch (_) {}
       editor.dispatchEvent(new Event("input", { bubbles: true }));
     }
 
-    await sleep(300);
+    await sleep(350);
   }
 
   function htmlToMarkdown(root) {
@@ -322,7 +333,7 @@
 
       if (!generating && currentText.length > 0 && currentText.length === lastLength) {
         stableTicks += 1;
-        if (stableTicks >= 2) {
+        if (stableTicks >= 3) {
           return htmlToMarkdown(targetEl);
         }
       } else {
