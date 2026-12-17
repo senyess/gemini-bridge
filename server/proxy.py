@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 
 
 def _load_dotenv_file() -> None:

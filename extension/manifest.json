@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "gemini-bridge",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Local WebSocket bridge between gemini.google.com and an OpenAI-compatible proxy server (Firefox & Chromium).",
   "browser_specific_settings": {
     "gecko": {
